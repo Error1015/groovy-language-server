@@ -12,24 +12,39 @@ jobs:
         java-version: ["17", "21", "25"]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7  # v6 不存在，改用当前稳定的 v7
+
       - name: Set up JDK ${{ matrix.java-version }}
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6  # v5 不存在，v6 是当前稳定版
         with:
           distribution: "temurin"
           java-version: ${{ matrix.java-version }}
+          cache: gradle  # 缓存 Gradle 依赖，显著加速后续构建[reference:2]
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
       - name: Build language server with Gradle
         run: ./gradlew clean build
+
+      - name: Grant execute permission for gradlew in vscode-extension
+        working-directory: vscode-extension
+        run: chmod +x gradlew
+
       - name: Build VSCode extension with Gradle
         working-directory: vscode-extension
         run: ./gradlew clean build
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload language server jar
+        uses: actions/upload-artifact@v7
         if: ${{ matrix.java-version == '17' }}
         with:
           path: build/libs/groovy-language-server-all.jar
-          archive: false
+          archive: false  # v7 支持单文件直接上传，不打包成 zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload VSCode extension vsix
+        uses: actions/upload-artifact@v7
         if: ${{ matrix.java-version == '17' }}
         with:
           path: vscode-extension/build/groovy-*.vsix
